@@ -91,13 +91,146 @@ export default function ProductsPage() {
     router.push('/products');
   };
 
-  const categories = [
+  // Hierarchical category tree structure
+  const categoryTree = [
     { name: 'All Categories', slug: 'all' },
-    { name: 'Electronics', slug: 'electronics' },
-    { name: 'Clothing', slug: 'clothing' },
-    { name: 'Books', slug: 'books' },
-    { name: 'Home', slug: 'home' },
+    {
+      name: 'Electronics',
+      slug: 'electronics',
+      subcategories: [
+        { name: 'All Electronics', slug: 'electronics' },
+        { name: 'Phones & Smartwatches', slug: 'electronics/phones' },
+        { name: 'Headphones & Audio', slug: 'electronics/headphones' },
+        { name: 'Laptops & Computers', slug: 'electronics/laptops' },
+      ],
+    },
+    {
+      name: 'Fashion & Clothing',
+      slug: 'clothing',
+      subcategories: [
+        { name: 'All Fashion', slug: 'clothing' },
+        {
+          name: 'Men',
+          slug: 'clothing/men',
+          subcategories: [
+            { name: 'All Men', slug: 'clothing/men' },
+            { name: 'Shirts', slug: 'clothing/men/shirts' },
+            { name: 'Sweaters', slug: 'clothing/men/sweaters' },
+            { name: 'Shoes', slug: 'clothing/men/shoes' },
+          ],
+        },
+        {
+          name: 'Women',
+          slug: 'clothing/women',
+          subcategories: [
+            { name: 'All Women', slug: 'clothing/women' },
+            { name: 'Dresses', slug: 'clothing/women/dresses' },
+            { name: 'Tops', slug: 'clothing/women/tops' },
+            { name: 'Shoes', slug: 'clothing/women/shoes' },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'Books & Literature',
+      slug: 'books',
+      subcategories: [
+        { name: 'All Books', slug: 'books' },
+        { name: 'Textbooks', slug: 'books/textbooks' },
+        { name: 'Fiction', slug: 'books/fiction' },
+        { name: 'Self-Help', slug: 'books/self-help' },
+      ],
+    },
+    {
+      name: 'Home & Living',
+      slug: 'home',
+      subcategories: [
+        { name: 'All Home', slug: 'home' },
+        { name: 'Furniture', slug: 'home/furniture' },
+        { name: 'Lighting', slug: 'home/lighting' },
+        { name: 'Accessories', slug: 'home/accessories' },
+      ],
+    },
   ];
+
+  // Helper to determine if a category is part of the active path
+  const isParentOfActive = (slug: string) => {
+    if (category === 'all') return slug === 'all';
+    if (slug === 'all') return false;
+    return category === slug || category.startsWith(slug + '/');
+  };
+
+  // Helper to generate breadcrumbs
+  const getBreadcrumbs = () => {
+    if (category === 'all') return [];
+    
+    const parts = category.split('/');
+    const crumbs = [];
+    let currentSlug = '';
+    
+    const findName = (slug: string, list: any[]): string | undefined => {
+      for (const item of list) {
+        if (item.slug === slug) return item.name;
+        if (item.subcategories) {
+          const name = findName(slug, item.subcategories);
+          if (name) return name;
+        }
+      }
+      return undefined;
+    };
+
+    for (let i = 0; i < parts.length; i++) {
+      currentSlug = i === 0 ? parts[i] : `${currentSlug}/${parts[i]}`;
+      crumbs.push({
+        name: findName(currentSlug, categoryTree) || parts[i].charAt(0).toUpperCase() + parts[i].slice(1),
+        slug: currentSlug,
+      });
+    }
+    
+    return crumbs;
+  };
+
+  // Recursive menu renderer for categories
+  const renderCategoryNode = (node: any, depth = 0, onSelect?: () => void) => {
+    const isActive = category === node.slug;
+    const isParent = isParentOfActive(node.slug);
+    const hasSubs = node.subcategories && node.subcategories.length > 0;
+    
+    // Auto-expand if the category is All, or if it is part of the active selection path
+    const shouldShowSubs = hasSubs && (node.slug === 'all' || isParent);
+
+    return (
+      <div key={node.slug} className="space-y-1">
+        <button
+          onClick={() => {
+            updateFilters({ category: node.slug });
+            if (onSelect) onSelect();
+          }}
+          className={`text-left text-sm py-1.5 px-2.5 rounded-lg transition-all w-full flex items-center justify-between font-medium ${
+            isActive
+              ? 'bg-primary/10 text-primary font-bold shadow-sm'
+              : isParent && node.slug !== 'all'
+              ? 'text-foreground font-semibold bg-black/5 dark:bg-white/5'
+              : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground'
+          }`}
+          style={{ paddingLeft: `${Math.max(10, depth * 12)}px` }}
+        >
+          <span>{node.name}</span>
+          {hasSubs && (
+            <span className="text-[9px] opacity-60">
+              {shouldShowSubs ? '▼' : '▶'}
+            </span>
+          )}
+        </button>
+
+        {shouldShowSubs && (
+          <div className="space-y-1 mt-0.5 border-l border-border/60 ml-3 pl-1">
+            {node.subcategories.map((sub: any) => renderCategoryNode(sub, depth + 1, onSelect))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 w-full animate-in fade-in duration-300">
@@ -170,23 +303,11 @@ export default function ProductsPage() {
             )}
           </div>
 
-          {/* Category Filter */}
+          {/* Category Tree Filter */}
           <div className="space-y-3">
-            <h3 className="font-bold text-sm text-foreground">Category</h3>
-            <div className="flex flex-col gap-2">
-              {categories.map((cat) => (
-                <button
-                  key={cat.slug}
-                  onClick={() => updateFilters({ category: cat.slug })}
-                  className={`text-left text-sm py-1.5 px-2.5 rounded-lg transition-colors font-medium ${
-                    category === cat.slug
-                      ? 'bg-primary/10 text-primary font-bold'
-                      : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+            <h3 className="font-bold text-sm text-foreground">Categories</h3>
+            <div className="flex flex-col gap-1">
+              {categoryTree.map((cat) => renderCategoryNode(cat))}
             </div>
           </div>
 
@@ -222,32 +343,17 @@ export default function ProductsPage() {
         {showMobileFilters && (
           <div className="fixed inset-0 z-50 md:hidden flex justify-end">
             <div className="fixed inset-0 bg-black/55 backdrop-blur-sm" onClick={() => setShowMobileFilters(false)} />
-            <div className="relative z-10 w-full max-w-xs bg-card border-l p-6 flex flex-col gap-6 animate-in slide-in-from-right duration-200">
+            <div className="relative z-10 w-full max-w-xs bg-card border-l p-6 flex flex-col gap-6 overflow-y-auto animate-in slide-in-from-right duration-200">
               <div className="flex items-center justify-between border-b pb-4">
                 <span className="font-bold text-lg">Filters</span>
                 <button onClick={() => setShowMobileFilters(false)} className="text-sm font-semibold hover:underline">Close</button>
               </div>
 
-              {/* Category Filter */}
+              {/* Category Tree Filter */}
               <div className="space-y-3">
-                <h3 className="font-bold text-sm">Category</h3>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat.slug}
-                      onClick={() => {
-                        updateFilters({ category: cat.slug });
-                        setShowMobileFilters(false);
-                      }}
-                      className={`text-xs py-1.5 px-3 rounded-full border transition-colors ${
-                        category === cat.slug
-                          ? 'bg-primary border-primary text-primary-foreground font-bold'
-                          : 'bg-transparent border-input text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  ))}
+                <h3 className="font-bold text-sm">Categories</h3>
+                <div className="flex flex-col gap-1">
+                  {categoryTree.map((cat) => renderCategoryNode(cat, 0, () => setShowMobileFilters(false)))}
                 </div>
               </div>
 
@@ -284,7 +390,10 @@ export default function ProductsPage() {
                 </form>
               </div>
 
-              <Button variant="outline" className="w-full h-9 text-xs mt-auto" onClick={handleResetFilters}>
+              <Button variant="outline" className="w-full h-9 text-xs mt-auto" onClick={() => {
+                handleResetFilters();
+                setShowMobileFilters(false);
+              }}>
                 Reset All Filters
               </Button>
             </div>
@@ -292,7 +401,26 @@ export default function ProductsPage() {
         )}
 
         {/* Product Catalog Grid */}
-        <div className="flex-1 space-y-8">
+        <div className="flex-1 space-y-6">
+          {/* Breadcrumbs Navigation */}
+          {category !== 'all' && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold bg-black/5 dark:bg-white/5 py-2 px-3 rounded-lg w-fit">
+              <button onClick={() => updateFilters({ category: 'all' })} className="hover:text-foreground transition-colors">Catalog</button>
+              {getBreadcrumbs().map((crumb, idx) => (
+                <React.Fragment key={crumb.slug}>
+                  <span>/</span>
+                  <button
+                    onClick={() => updateFilters({ category: crumb.slug })}
+                    className={`hover:text-foreground transition-colors ${
+                      idx === getBreadcrumbs().length - 1 ? 'text-primary font-bold' : ''
+                    }`}
+                  >
+                    {crumb.name}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
           {isLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (

@@ -31,7 +31,7 @@ router.get('/', async (req, res, next) => {
 
     if (category && category !== 'all') {
       where.category = {
-        equals: category as string,
+        startsWith: category as string,
         mode: 'insensitive'
       };
     }
